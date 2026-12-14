@@ -10,6 +10,8 @@ use toml::de::Error;
 use super::Configuration;
 use crate::error::Failure;
 
+pub(crate) const FILENAME: &str = "breathers.toml";
+
 pub(crate) fn load_in(
     directory: &Path,
     path: Option<&Path>,
@@ -51,7 +53,7 @@ fn load_from(
             .to_path_buf();
     } else {
         for ancestor in directory.ancestors() {
-            if let Some(project) = read(&ancestor.join("breathers.toml"))? {
+            if let Some(project) = read(&ancestor.join(FILENAME))? {
                 configuration.overlay(project);
                 root = ancestor.to_path_buf();
                 break;

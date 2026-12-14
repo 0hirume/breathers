@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeMap, BTreeSet, btree_map::Entry},
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     sync::Arc,
@@ -7,7 +7,7 @@ use std::{
 
 use ignore::{IncrementalIgnore, WalkBuilder};
 
-use crate::{error::Failure, languages::Language};
+use crate::{configuration, error::Failure, languages::Language};
 
 use super::{arguments::Arguments, settings::Settings};
 
@@ -95,13 +95,28 @@ impl Discovery<'_> {
     }
 
     fn settings(&mut self, directory: &Path) -> Result<Arc<Settings>, Failure> {
-        Ok(match self.settings.entry(directory.to_path_buf()) {
-            Entry::Occupied(entry) => Arc::clone(entry.get()),
+        if let Some(settings) = self.settings.get(directory) {
+            return Ok(Arc::clone(settings));
+        }
 
-            Entry::Vacant(entry) => {
-                Arc::clone(entry.insert(Arc::new(Settings::load(self.arguments, directory)?)))
+        let settings = match directory.parent() {
+            Some(parent)
+                if self.arguments.config.is_some()
+                    || matches!(
+                        directory.join(configuration::FILENAME).try_exists(),
+                        Ok(false)
+                    ) =>
+            {
+                self.settings(parent)?
             }
-        })
+
+            _ => Arc::new(Settings::load(self.arguments, directory)?),
+        };
+
+        self.settings
+            .insert(directory.to_path_buf(), Arc::clone(&settings));
+
+        Ok(settings)
     }
 }
 
