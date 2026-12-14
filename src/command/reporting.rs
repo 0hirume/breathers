@@ -46,6 +46,15 @@ struct Summary {
     unwritten: usize,
 }
 
+#[derive(Copy, Clone, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+enum Mode {
+    Check,
+    Preview,
+    Source,
+    Write,
+}
+
 #[derive(Copy, Clone, Eq, PartialEq)]
 enum Verbosity {
     Normal,
@@ -55,7 +64,7 @@ enum Verbosity {
 
 pub(super) struct Reporting {
     pub(super) files: Vec<Record>,
-    mode: &'static str,
+    mode: Mode,
     errors: Vec<String>,
     json: bool,
     verbosity: Verbosity,
@@ -67,16 +76,14 @@ pub(super) struct Reporting {
 
 impl Reporting {
     pub(super) fn new(arguments: &Arguments) -> Self {
-        let input = arguments.paths.iter().any(|path| path.as_os_str() == "-");
-
         let mode = if arguments.formatting.check {
-            "check"
+            Mode::Check
         } else if arguments.formatting.preview {
-            "preview"
-        } else if arguments.formatting.source || input {
-            "source"
+            Mode::Preview
+        } else if arguments.formatting.source || arguments.input() {
+            Mode::Source
         } else {
-            "write"
+            Mode::Write
         };
 
         let verbosity = if arguments.output.quiet {
@@ -143,7 +150,7 @@ impl Reporting {
 
         if self.verbosity == Verbosity::Quiet
             || self.json
-            || (self.mode == "source" && self.verbosity != Verbosity::Verbose)
+            || (self.mode == Mode::Source && self.verbosity != Verbosity::Verbose)
         {
             return Ok(());
         }
@@ -229,9 +236,9 @@ impl Reporting {
             output.push('\n');
             stdout(&output)?;
         } else if self.verbosity != Verbosity::Quiet
-            && (self.mode != "source" || self.verbosity == Verbosity::Verbose)
+            && (self.mode != Mode::Source || self.verbosity == Verbosity::Verbose)
         {
-            let changed = if self.mode == "write" {
+            let changed = if self.mode == Mode::Write {
                 format!("{} changed", summary.changed)
             } else {
                 format!("{} would change", summary.would_change)
@@ -255,7 +262,7 @@ impl Reporting {
         Ok(
             if self.errors.is_empty()
                 && summary.failed == 0
-                && !(self.mode == "check" && summary.would_change > 0)
+                && !(self.mode == Mode::Check && summary.would_change > 0)
             {
                 ExitCode::SUCCESS
             } else {

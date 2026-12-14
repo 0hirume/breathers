@@ -120,3 +120,9 @@ pub(super) struct Output {
     )]
     pub(super) color: Color,
 }
+
+impl Arguments {
+    pub(super) fn input(&self) -> bool {
+        self.paths.iter().any(|path| path.as_os_str() == "-")
+    }
+}

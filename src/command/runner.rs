@@ -53,7 +53,7 @@ fn execute(arguments: &Arguments) -> Result<ExitCode, Failure> {
 }
 
 fn format(arguments: &Arguments, reporting: &mut Reporting) -> Result<(), Failure> {
-    let input = arguments.paths.iter().any(|path| path.as_os_str() == "-");
+    let input = arguments.input();
 
     if input && arguments.paths.len() != 1 {
         return Err("Stdin (-) must be the only input path".into());
