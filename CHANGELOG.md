@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.8](https://github.com/0hirume/breathers/compare/v0.6.7...v0.6.8) - 2026-12-14
+
+### Other
+
+- **deps:** update vermis to 0.10
+- **discovery:** reuse directory entry file types
+- **discovery:** inherit parent settings for directories without a project file
+- **rust:** classify each statement once per container
+- **rust:** split container and separate out of breathe
+- **command:** model the report mode as an enum
+- **configuration:** destructure the project in overlay
+- **powershell:** order member beside container
+- **syntax:** drop the unused protected parameter from breathe
+
 ## [0.6.7](https://github.com/0hirume/breathers/compare/v0.6.6...v0.6.7) - 2026-11-23
 
 ### Other
