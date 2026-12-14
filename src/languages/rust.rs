@@ -36,52 +36,11 @@ pub(crate) fn breathe(source: &str, rules: &Rules) -> Result<String, Failure> {
 
     let mut insertions = BTreeSet::new();
 
-    for container in parsed.tree().syntax().descendants().filter(|node| {
-        items(node)
-            || matches!(
-                node.kind(),
-                SyntaxKind::STMT_LIST | SyntaxKind::MATCH_ARM_LIST | SyntaxKind::VARIANT_LIST
-            )
-            || (matches!(
-                node.kind(),
-                SyntaxKind::RECORD_FIELD_LIST | SyntaxKind::TUPLE_FIELD_LIST
-            ) && node
-                .parent()
-                .is_some_and(|parent| parent.kind() == SyntaxKind::STRUCT))
-    }) {
+    for container in parsed.tree().syntax().descendants().filter(container) {
         let statements: Vec<_> = container.children().collect();
 
         for pair in statements.windows(2) {
-            let separate = if items(&container) {
-                pair.iter().any(|item| complex(item, rules))
-            } else if container.kind() == SyntaxKind::STMT_LIST {
-                complex(&pair[0], rules)
-                    || complex(&pair[1], rules)
-                    || (if pair[1].kind() == SyntaxKind::RETURN_EXPR
-                        || pair[1]
-                            .children()
-                            .any(|node| node.kind() == SyntaxKind::RETURN_EXPR)
-                    {
-                        rules.enabled(Rule::ReturnStatements)
-                    } else {
-                        ast::Expr::can_cast(pair[1].kind()) && rules.enabled(Rule::TailExpressions)
-                    })
-            } else {
-                let rule = match container.kind() {
-                    SyntaxKind::MATCH_ARM_LIST => Rule::MatchArms,
-                    SyntaxKind::VARIANT_LIST => Rule::EnumVariants,
-                    SyntaxKind::TUPLE_FIELD_LIST => Rule::TupleFields,
-                    _ => Rule::StructFields,
-                };
-
-                rules.enabled(rule) && (multiline(&pair[0]) || multiline(&pair[1]))
-            };
-
-            if !separate
-                || (container.kind() == SyntaxKind::STMT_LIST
-                    && rules.enabled(Rule::Related)
-                    && related(&pair[0], &pair[1]))
-            {
+            if !separate(&container, pair, rules) {
                 continue;
             }
 
@@ -115,6 +74,45 @@ pub(crate) fn breathe(source: &str, rules: &Rules) -> Result<String, Failure> {
     }
 
     Ok(spacing::apply(source, insertions))
+}
+
+fn container(node: &SyntaxNode) -> bool {
+    match node.kind() {
+        SyntaxKind::SOURCE_FILE
+        | SyntaxKind::ITEM_LIST
+        | SyntaxKind::ASSOC_ITEM_LIST
+        | SyntaxKind::EXTERN_ITEM_LIST
+        | SyntaxKind::STMT_LIST
+        | SyntaxKind::MATCH_ARM_LIST
+        | SyntaxKind::VARIANT_LIST => true,
+
+        SyntaxKind::RECORD_FIELD_LIST | SyntaxKind::TUPLE_FIELD_LIST => node
+            .parent()
+            .is_some_and(|parent| parent.kind() == SyntaxKind::STRUCT),
+
+        _ => false,
+    }
+}
+
+fn separate(container: &SyntaxNode, pair: &[SyntaxNode], rules: &Rules) -> bool {
+    let complex = pair.iter().any(|node| complex(container, node, rules));
+
+    if container.kind() != SyntaxKind::STMT_LIST {
+        return complex;
+    }
+
+    let separate = complex
+        || if pair[1].kind() == SyntaxKind::RETURN_EXPR
+            || pair[1]
+                .children()
+                .any(|node| node.kind() == SyntaxKind::RETURN_EXPR)
+        {
+            rules.enabled(Rule::ReturnStatements)
+        } else {
+            ast::Expr::can_cast(pair[1].kind()) && rules.enabled(Rule::TailExpressions)
+        };
+
+    separate && !(rules.enabled(Rule::Related) && related(&pair[0], &pair[1]))
 }
 
 fn multiline(node: &SyntaxNode) -> bool {
@@ -152,34 +150,33 @@ fn expression(node: &SyntaxNode) -> Option<Rule> {
     }
 }
 
-fn complex(node: &SyntaxNode, rules: &Rules) -> bool {
-    if let Some(rule) = node.descendants().find_map(|node| block(&node)) {
-        rules.enabled(rule)
-    } else {
-        let rule = if node.kind() == SyntaxKind::TYPE_ALIAS {
-            Rule::TypeAliases
-        } else {
-            node.descendants()
-                .find_map(|node| expression(&node))
-                .unwrap_or(if node.kind() == SyntaxKind::LET_STMT {
-                    Rule::Declarations
-                } else {
-                    Rule::Multiline
-                })
-        };
+fn complex(container: &SyntaxNode, node: &SyntaxNode, rules: &Rules) -> bool {
+    let rule = match container.kind() {
+        SyntaxKind::MATCH_ARM_LIST => Rule::MatchArms,
+        SyntaxKind::VARIANT_LIST => Rule::EnumVariants,
+        SyntaxKind::TUPLE_FIELD_LIST => Rule::TupleFields,
+        SyntaxKind::RECORD_FIELD_LIST => Rule::StructFields,
 
-        rules.enabled(rule) && multiline(node)
-    }
-}
+        _ => {
+            if let Some(rule) = node.descendants().find_map(|node| block(&node)) {
+                return rules.enabled(rule);
+            }
 
-fn items(node: &SyntaxNode) -> bool {
-    matches!(
-        node.kind(),
-        SyntaxKind::SOURCE_FILE
-            | SyntaxKind::ITEM_LIST
-            | SyntaxKind::ASSOC_ITEM_LIST
-            | SyntaxKind::EXTERN_ITEM_LIST
-    )
+            if node.kind() == SyntaxKind::TYPE_ALIAS {
+                Rule::TypeAliases
+            } else {
+                node.descendants()
+                    .find_map(|node| expression(&node))
+                    .unwrap_or(if node.kind() == SyntaxKind::LET_STMT {
+                        Rule::Declarations
+                    } else {
+                        Rule::Multiline
+                    })
+            }
+        }
+    };
+
+    rules.enabled(rule) && multiline(node)
 }
 
 fn related(previous: &SyntaxNode, next: &SyntaxNode) -> bool {
