@@ -39,8 +39,17 @@ pub(crate) fn breathe(source: &str, rules: &Rules) -> Result<String, Failure> {
     for container in parsed.tree().syntax().descendants().filter(container) {
         let statements: Vec<_> = container.children().collect();
 
-        for pair in statements.windows(2) {
-            if !separate(&container, pair, rules) {
+        if statements.len() < 2 {
+            continue;
+        }
+
+        let complexity: Vec<_> = statements
+            .iter()
+            .map(|statement| complex(&container, statement, rules))
+            .collect();
+
+        for (index, pair) in statements.windows(2).enumerate() {
+            if !separate(&container, pair, &complexity[index..index + 2], rules) {
                 continue;
             }
 
@@ -94,8 +103,13 @@ fn container(node: &SyntaxNode) -> bool {
     }
 }
 
-fn separate(container: &SyntaxNode, pair: &[SyntaxNode], rules: &Rules) -> bool {
-    let complex = pair.iter().any(|node| complex(container, node, rules));
+fn separate(
+    container: &SyntaxNode,
+    pair: &[SyntaxNode],
+    complexity: &[bool],
+    rules: &Rules,
+) -> bool {
+    let complex = complexity.contains(&true);
 
     if container.kind() != SyntaxKind::STMT_LIST {
         return complex;
