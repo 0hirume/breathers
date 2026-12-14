@@ -20,13 +20,7 @@ pub(crate) fn breathe(source: &str, rules: &Rules) -> Result<String, Failure> {
         continuation: None,
     };
 
-    syntax::breathe(
-        source,
-        &tree_sitter_nu::LANGUAGE.into(),
-        rules,
-        &policy,
-        &[],
-    )
+    syntax::breathe(source, &tree_sitter_nu::LANGUAGE.into(), rules, &policy)
 }
 
 fn container(node: Node<'_>) -> bool {

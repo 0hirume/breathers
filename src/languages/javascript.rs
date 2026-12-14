@@ -18,7 +18,7 @@ pub(crate) fn breathe(source: &str, language: &Language, rules: &Rules) -> Resul
         continuation: None,
     };
 
-    syntax::breathe(source, language, rules, &policy, &[])
+    syntax::breathe(source, language, rules, &policy)
 }
 
 fn terminal(node: Node<'_>) -> bool {

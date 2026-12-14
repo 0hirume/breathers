@@ -31,7 +31,6 @@ pub(crate) fn breathe(
     language: &Language,
     rules: &Rules,
     policy: &Policy,
-    protected: &[Range<usize>],
 ) -> Result<String, Failure> {
     let mut parser = Parser::new();
 
@@ -41,7 +40,7 @@ pub(crate) fn breathe(
 
     let tree = parser.parse(source, None).ok_or("Could not parse source")?;
 
-    format(source, &tree, rules, policy, protected)
+    format(source, &tree, rules, policy, &[])
 }
 
 pub(crate) fn format(

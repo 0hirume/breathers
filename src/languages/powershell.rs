@@ -20,13 +20,7 @@ pub(crate) fn breathe(source: &str, rules: &Rules) -> Result<String, Failure> {
         continuation: Some('`'),
     };
 
-    syntax::breathe(
-        source,
-        &tree_sitter_pwsh::LANGUAGE.into(),
-        rules,
-        &policy,
-        &[],
-    )
+    syntax::breathe(source, &tree_sitter_pwsh::LANGUAGE.into(), rules, &policy)
 }
 
 fn container(node: Node<'_>) -> bool {
