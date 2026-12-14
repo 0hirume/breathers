@@ -35,6 +35,18 @@ fn container(node: Node<'_>) -> bool {
     )
 }
 
+fn member(node: Node<'_>, parent: Node<'_>) -> bool {
+    match parent.kind() {
+        "class_statement" => matches!(
+            node.kind(),
+            "class_property_definition" | "class_method_definition"
+        ),
+
+        "enum_statement" => node.kind() == "enum_member",
+        _ => !matches!(node.kind(), "comment" | "empty_statement" | "label"),
+    }
+}
+
 fn separate(pair: Pair<'_>, source: &str, rules: &Rules) -> bool {
     let Pair {
         parent,
@@ -140,18 +152,6 @@ fn returns(node: Node<'_>, source: &str) -> bool {
         && node
             .child(0)
             .is_some_and(|keyword| source[keyword.byte_range()].eq_ignore_ascii_case("return"))
-}
-
-fn member(node: Node<'_>, parent: Node<'_>) -> bool {
-    match parent.kind() {
-        "class_statement" => matches!(
-            node.kind(),
-            "class_property_definition" | "class_method_definition"
-        ),
-
-        "enum_statement" => node.kind() == "enum_member",
-        _ => !matches!(node.kind(), "comment" | "empty_statement" | "label"),
-    }
 }
 
 fn related(previous: Node<'_>, next: Node<'_>, source: &str) -> bool {
