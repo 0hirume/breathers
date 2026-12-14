@@ -96,24 +96,38 @@ pub(crate) struct Configuration {
 
 impl Configuration {
     pub(super) fn overlay(&mut self, project: Self) {
-        if project.include.is_some() {
-            self.include = project.include;
+        let Self {
+            include,
+            exclude,
+            rust,
+            lua,
+            luau,
+            c,
+            cplusplus,
+            nushell,
+            powershell,
+            python,
+            javascript,
+            typescript,
+        } = project;
+
+        if include.is_some() {
+            self.include = include;
         }
 
-        if project.exclude.is_some() {
-            self.exclude = project.exclude;
+        if exclude.is_some() {
+            self.exclude = exclude;
         }
 
-        self.rust.0.extend(project.rust.0);
-        self.lua.0.extend(project.lua.0);
-        self.luau.0.extend(project.luau.0);
-        self.c.0.extend(project.c.0);
-        self.cplusplus.0.extend(project.cplusplus.0);
-        self.nushell.0.extend(project.nushell.0);
-        self.powershell.0.extend(project.powershell.0);
-
-        self.python.0.extend(project.python.0);
-        self.javascript.0.extend(project.javascript.0);
-        self.typescript.0.extend(project.typescript.0);
+        self.rust.0.extend(rust.0);
+        self.lua.0.extend(lua.0);
+        self.luau.0.extend(luau.0);
+        self.c.0.extend(c.0);
+        self.cplusplus.0.extend(cplusplus.0);
+        self.nushell.0.extend(nushell.0);
+        self.powershell.0.extend(powershell.0);
+        self.python.0.extend(python.0);
+        self.javascript.0.extend(javascript.0);
+        self.typescript.0.extend(typescript.0);
     }
 }
