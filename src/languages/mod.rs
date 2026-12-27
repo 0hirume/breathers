@@ -1,3 +1,4 @@
+mod astro;
 mod c;
 mod javascript;
 mod language;

@@ -1,0 +1,16 @@
+<!-- page -->
+---
+import Card from "../Card.astro";
+const quote = value.replace(/"/g, "");
+const fence = `
+---
+\``;
+
+if (!quote) {
+  return Astro.redirect("/404");
+}
+
+const label = quote;
+---
+<Card title={label}>{items.map((item) => <li>{item}</li>)}</Card>
+<p>it's</p>

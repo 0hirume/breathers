@@ -54,7 +54,9 @@ breathers --preview src/main.rs
 
 `--check` exits nonzero for needed changes or errors. `--preview` prints a diff.
 
-Supports Rust, Lua, Luau, C, C++, Python, Nushell, JavaScript, JSX, TypeScript, TSX, and PowerShell.
+Supports Rust, Lua, Luau, C, C++, Python, Nushell, JavaScript, JSX, TypeScript, TSX, Astro, and PowerShell.
+
+In `.astro` files, breathers formats the frontmatter and `<script>` contents using the `[typescript]` settings.
 
 For Luau in `.lua` files, use `--language luau`.
 

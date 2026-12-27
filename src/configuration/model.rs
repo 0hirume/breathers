@@ -89,7 +89,7 @@ pub(crate) struct Configuration {
     #[serde(deserialize_with = "Typescript::deserialize")]
     #[schemars(
         with = "BTreeMap<Typescript, bool>",
-        description = "TypeScript and TSX spacing rules. Default: inherit global settings, then built-in defaults."
+        description = "TypeScript, TSX, and Astro spacing rules. Default: inherit global settings, then built-in defaults."
     )]
     pub(crate) typescript: Rules,
 }

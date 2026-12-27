@@ -1,0 +1,8 @@
+[
+  {
+    "language": "astro",
+    "input": "input.astro",
+    "output": "output.astro",
+    "success": false
+  }
+]

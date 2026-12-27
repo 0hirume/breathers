@@ -8,17 +8,17 @@ use crate::{
     syntax::{self, Pair, Policy, multiline, rule},
 };
 
-pub(crate) fn breathe(source: &str, language: &Language, rules: &Rules) -> Result<String, Failure> {
-    let policy = Policy {
-        opaque: terminal,
-        container,
-        member,
-        separate,
-        trivia: |_| true,
-        continuation: None,
-    };
+pub(crate) const POLICY: Policy = Policy {
+    opaque: terminal,
+    container,
+    member,
+    separate,
+    trivia: |_| true,
+    continuation: None,
+};
 
-    syntax::breathe(source, language, rules, &policy)
+pub(crate) fn breathe(source: &str, language: &Language, rules: &Rules) -> Result<String, Failure> {
+    syntax::breathe(source, language, rules, &POLICY)
 }
 
 fn terminal(node: Node<'_>) -> bool {

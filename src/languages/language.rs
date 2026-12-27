@@ -4,7 +4,7 @@ use clap::ValueEnum;
 
 use crate::{configuration::Configuration, error::Failure};
 
-use super::{c, javascript, lua, luau, nushell, powershell, python, rust};
+use super::{astro, c, javascript, lua, luau, nushell, powershell, python, rust};
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, ValueEnum)]
 pub(crate) enum Language {
@@ -18,6 +18,7 @@ pub(crate) enum Language {
     Javascript,
     Typescript,
     Tsx,
+    Astro,
 
     #[value(name = "c++")]
     CPlusPlus,
@@ -36,6 +37,7 @@ impl Language {
             "js" | "jsx" | "mjs" | "cjs" => Some(Self::Javascript),
             "ts" | "mts" | "cts" => Some(Self::Typescript),
             "tsx" => Some(Self::Tsx),
+            "astro" => Some(Self::Astro),
 
             "C" | "H" | "cc" | "cpp" | "cxx" | "c++" | "hh" | "hpp" | "hxx" | "h++" => {
                 Some(Self::CPlusPlus)
@@ -83,6 +85,8 @@ impl Language {
                 &tree_sitter_typescript::LANGUAGE_TSX.into(),
                 &configuration.typescript,
             ),
+
+            Self::Astro => astro::breathe(source, &configuration.typescript),
         }
     }
 }

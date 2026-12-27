@@ -6,6 +6,7 @@
     "example.jsx": "../data/input.jsx",
     "example.ts": "../data/input.ts",
     "example.tsx": "../data/input.tsx",
+    "example.astro": "../data/input.astro",
     "breathers.toml": "../data/project.toml"
   },
   "steps": [
@@ -18,7 +19,8 @@
         "example.js": "../data/output.js",
         "example.jsx": "../data/output.jsx",
         "example.ts": "../data/input.ts",
-        "example.tsx": "../data/input.tsx"
+        "example.tsx": "../data/input.tsx",
+        "example.astro": "../data/input.astro"
       }
     }
   ]

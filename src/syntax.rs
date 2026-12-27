@@ -50,6 +50,20 @@ pub(crate) fn format(
     policy: &Policy,
     protected: &[Range<usize>],
 ) -> Result<String, Failure> {
+    let mut insertions = BTreeSet::new();
+    collect(source, tree, rules, policy, protected, &mut insertions)?;
+
+    Ok(spacing::apply(source, insertions))
+}
+
+pub(crate) fn collect(
+    source: &str,
+    tree: &Tree,
+    rules: &Rules,
+    policy: &Policy,
+    protected: &[Range<usize>],
+    insertions: &mut BTreeSet<usize>,
+) -> Result<(), Failure> {
     if tree.root_node().has_error() {
         let mut labels = Vec::new();
         errors(tree.root_node(), &mut labels);
@@ -57,18 +71,16 @@ pub(crate) fn format(
         return Err(Failure::syntax(source, labels));
     }
 
-    let mut insertions = BTreeSet::new();
-
     visit(
         tree.root_node(),
         source,
         rules,
         policy,
         protected,
-        &mut insertions,
+        insertions,
     );
 
-    Ok(spacing::apply(source, insertions))
+    Ok(())
 }
 
 fn errors(node: Node<'_>, labels: &mut Vec<LabeledSpan>) {

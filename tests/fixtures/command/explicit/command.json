@@ -6,6 +6,7 @@
     "example.jsx": "../data/input.jsx",
     "example.ts": "../data/input.ts",
     "example.tsx": "../data/input.tsx",
+    "example.astro": "../data/input.astro",
     "breathers.toml": "../data/project.toml",
     "settings.toml": "../data/explicit.toml"
   },
@@ -22,7 +23,8 @@
         "example.js": "../data/input.js",
         "example.jsx": "../data/input.jsx",
         "example.ts": "../data/output.ts",
-        "example.tsx": "../data/output.tsx"
+        "example.tsx": "../data/output.tsx",
+        "example.astro": "../data/output.astro"
       }
     }
   ]
