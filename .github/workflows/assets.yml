@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
 
       - name: set up nushell
-        uses: hustcer/setup-nu@eacad52a4634c4f8d17a94916f93be6856861b9c
+        uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241
         with:
           check-latest: true
 
@@ -44,7 +44,7 @@ jobs:
         run: nu scripts/assets.nu
 
       - name: upload pages
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
           path: target/pages
 
@@ -54,8 +54,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
-      pages: write
-      id-token: write
+      pages: write # deploy the schema to GitHub Pages
+      id-token: write # authenticate the Pages deployment
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

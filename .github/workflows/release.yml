@@ -19,6 +19,7 @@ defaults:
 
 jobs:
   plan:
+    name: plan release
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     outputs:
@@ -30,13 +31,13 @@ jobs:
           persist-credentials: false
 
       - name: set up dist
-        uses: jdx/mise-action@8418fedb1110381a0d3ba51a7a415d7c1b884550
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d
         with:
           install_args: aqua:axodotdev/cargo-dist
           cache: false
 
       - name: set up nushell
-        uses: hustcer/setup-nu@eacad52a4634c4f8d17a94916f93be6856861b9c
+        uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241
         with:
           check-latest: true
 
@@ -45,6 +46,7 @@ jobs:
         run: nu scripts/release.nu plan
 
   build:
+    name: build archive
     needs: plan
     if: github.event_name == 'push'
     runs-on: ${{ matrix.runner }}
@@ -65,13 +67,13 @@ jobs:
         run: rustup toolchain install nightly --profile minimal
 
       - name: set up dist
-        uses: jdx/mise-action@8418fedb1110381a0d3ba51a7a415d7c1b884550
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d
         with:
           install_args: aqua:axodotdev/cargo-dist
           cache: false
 
       - name: set up nushell
-        uses: hustcer/setup-nu@eacad52a4634c4f8d17a94916f93be6856861b9c
+        uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241
         with:
           check-latest: true
 
@@ -87,11 +89,12 @@ jobs:
           if-no-files-found: error
 
   publish:
+    name: publish release
     needs: build
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
-      contents: write
+      contents: write # create the GitHub release
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -101,13 +104,13 @@ jobs:
           persist-credentials: false
 
       - name: set up dist
-        uses: jdx/mise-action@8418fedb1110381a0d3ba51a7a415d7c1b884550
+        uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d
         with:
           install_args: aqua:axodotdev/cargo-dist
           cache: false
 
       - name: set up nushell
-        uses: hustcer/setup-nu@eacad52a4634c4f8d17a94916f93be6856861b9c
+        uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241
         with:
           check-latest: true
 
@@ -128,8 +131,8 @@ jobs:
     needs: publish
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/assets.yml
+      pages: write # deploy the schema to GitHub Pages
+      id-token: write # authenticate the Pages deployment
+    uses: $/.github/workflows/assets.yml
     with:
       tag: ${{ github.ref_name }}

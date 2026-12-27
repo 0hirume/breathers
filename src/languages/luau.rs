@@ -2,10 +2,7 @@ use std::collections::BTreeSet;
 
 use miette::LabeledSpan;
 
-use vermis::{
-    token::TokenKind,
-    tree::{NodeIndex, NodeKind, Tree},
-};
+use vermis::tree::{NodeIndex, NodeKind, TokenIndex, Tree};
 
 use crate::{
     configuration::{Rule, Rules},
@@ -109,17 +106,17 @@ pub(crate) fn breathe(source: &str, rules: &Rules) -> Result<String, Failure> {
         ));
     }
 
-    let top = &tree.node(tree.root).kind;
+    let top = tree.node(tree.root()).kind();
     let mut insertions = BTreeSet::new();
 
-    for (index, node) in tree.nodes.iter().enumerate() {
-        let statements = match &node.kind {
+    for index in tree.nodes() {
+        let statements = match tree.node(index).kind() {
             NodeKind::Block { statements } => statements,
             NodeKind::Table { fields, .. } => fields,
             _ => continue,
         };
 
-        let module = matches!(top, NodeKind::Root { block, .. } if block.get() == index);
+        let module = matches!(top, NodeKind::Root { block, .. } if block == index);
 
         let statements: Vec<_> = tree
             .list(statements)
@@ -134,7 +131,7 @@ pub(crate) fn breathe(source: &str, rules: &Rules) -> Result<String, Failure> {
             let ordinary = previous.complex
                 || next.complex
                 || (rules.enabled(Rule::ReturnStatements)
-                    && matches!(tree.node(next.node).kind, NodeKind::Return { .. }));
+                    && matches!(tree.node(next.node).kind(), NodeKind::Return { .. }));
 
             let grouping = previous.separates(next, statements.get(position + 2), module, rules);
 
@@ -145,18 +142,17 @@ pub(crate) fn breathe(source: &str, rules: &Rules) -> Result<String, Failure> {
                 continue;
             }
 
-            let start = tree.node(previous.node).span.end;
-            let end = tree.node(next.node).span.start;
+            let start = tree.node(previous.node).span().end;
+            let end = tree.node(next.node).span().start;
 
             let first = tree
-                .tokens
-                .partition_point(|token| token.span.start < start);
+                .comments
+                .partition_point(|comment| comment.span().start < start);
 
-            let comments = tree.tokens[first..]
+            let comments = tree.comments[first..]
                 .iter()
-                .take_while(|token| token.span.end <= end)
-                .filter(|token| matches!(token.kind, TokenKind::Comment | TokenKind::BlockComment))
-                .map(|token| token.span.start..token.span.end);
+                .map(|comment| comment.span().start..comment.span().end)
+                .take_while(|comment| comment.end <= end);
 
             if let Some(boundary) = spacing::boundary(source, start, end, comments) {
                 insertions.insert(boundary);
@@ -168,13 +164,13 @@ pub(crate) fn breathe(source: &str, rules: &Rules) -> Result<String, Failure> {
 }
 
 fn text<'source>(node: NodeIndex, tree: &Tree<'_>, source: &'source str) -> &'source str {
-    let span = tree.node(node).span;
+    let span = tree.node(node).span();
 
     &source[span.start..span.end]
 }
 
 fn root<'source>(node: NodeIndex, tree: &Tree<'_>, source: &'source str) -> Option<&'source str> {
-    match tree.node(node).kind {
+    match tree.node(node).kind() {
         NodeKind::Field { receiver, .. } | NodeKind::Index { receiver, .. } => {
             root(receiver, tree, source)
         }
@@ -194,7 +190,7 @@ fn declaration<'source>(
     source: &'source str,
 ) -> Option<&'source str> {
     let (NodeKind::Local { bindings, .. } | NodeKind::Constant { bindings, .. }) =
-        &tree.node(node).kind
+        tree.node(node).kind()
     else {
         return None;
     };
@@ -203,7 +199,7 @@ fn declaration<'source>(
         return None;
     };
 
-    let NodeKind::Binding { name, .. } = tree.node(binding.node).kind else {
+    let NodeKind::Binding { name, .. } = tree.node(binding.node).kind() else {
         return None;
     };
 
@@ -215,23 +211,23 @@ fn assignment<'source>(
     tree: &Tree<'_>,
     source: &'source str,
 ) -> Option<&'source str> {
-    if let NodeKind::CompoundAssignment { target, .. } = tree.node(node).kind {
+    if let NodeKind::CompoundAssignment { target, .. } = tree.node(node).kind() {
         return matches!(
-            tree.node(target).kind,
+            tree.node(target).kind(),
             NodeKind::Field { .. } | NodeKind::Index { .. }
         )
         .then(|| root(target, tree, source))
         .flatten();
     }
 
-    let NodeKind::Assignment { targets, .. } = &tree.node(node).kind else {
+    let NodeKind::Assignment { targets, .. } = tree.node(node).kind() else {
         return None;
     };
 
     let (first, targets) = tree.list(targets).split_first()?;
 
     if !matches!(
-        tree.node(first.node).kind,
+        tree.node(first.node).kind(),
         NodeKind::Field { .. } | NodeKind::Index { .. }
     ) {
         return None;
@@ -243,7 +239,7 @@ fn assignment<'source>(
         .iter()
         .all(|target| {
             matches!(
-                tree.node(target.node).kind,
+                tree.node(target.node).kind(),
                 NodeKind::Field { .. } | NodeKind::Index { .. }
             ) && root(target.node, tree, source) == Some(name)
         })
@@ -257,16 +253,16 @@ fn group<'source>(
     declaration: Option<&'source str>,
     assignment: Option<&'source str>,
 ) -> Option<Group<'source>> {
-    match &tree.node(node).kind {
+    match tree.node(node).kind() {
         NodeKind::Export { declaration, .. }
-            if matches!(tree.node(*declaration).kind, NodeKind::TypeAlias { .. }) =>
+            if matches!(tree.node(declaration).kind(), NodeKind::TypeAlias { .. }) =>
         {
             Some(Group::Exported)
         }
 
         NodeKind::TypeAlias { annotation, .. } => Some(
             if matches!(
-                tree.node(*annotation).kind,
+                tree.node(annotation).kind(),
                 NodeKind::TypeName {
                     namespace: Some(_),
                     ..
@@ -283,7 +279,7 @@ fn group<'source>(
 
             if let NodeKind::MethodCall {
                 receiver, method, ..
-            } = tree.node(value).kind
+            } = tree.node(value).kind()
                 && text(receiver, tree, source) == "game"
                 && text(method, tree, source) == "GetService"
             {
@@ -294,7 +290,7 @@ fn group<'source>(
                 return Some(Group::Require(alias));
             }
 
-            if matches!(tree.node(value).kind, NodeKind::Table { .. })
+            if matches!(tree.node(value).kind(), NodeKind::Table { .. })
                 && declaration.is_some_and(|name| name.starts_with(char::is_uppercase))
             {
                 return Some(Group::Class);
@@ -318,19 +314,19 @@ fn require<'source>(
     tree: &Tree<'_>,
     source: &'source str,
 ) -> Option<&'source str> {
-    match tree.node(node).kind {
+    match tree.node(node).kind() {
         NodeKind::Group { expression, .. } | NodeKind::Assertion { expression, .. } => {
             require(expression, tree, source)
         }
 
         NodeKind::Call { callee, arguments } if text(callee, tree, source) == "require" => {
-            let NodeKind::Arguments { values, .. } = &tree.node(arguments).kind else {
+            let NodeKind::Arguments { values, .. } = tree.node(arguments).kind() else {
                 return None;
             };
 
             let value = tree.list(values).first()?.node;
 
-            if !matches!(tree.node(value).kind, NodeKind::String { .. }) {
+            if !matches!(tree.node(value).kind(), NodeKind::String { .. }) {
                 return None;
             }
 
@@ -349,7 +345,7 @@ fn require<'source>(
 }
 
 fn complex(node: NodeIndex, tree: &Tree<'_>, source: &str, rules: &Rules) -> bool {
-    if matches!(tree.node(node).kind, NodeKind::TableField { .. }) {
+    if matches!(tree.node(node).kind(), NodeKind::TableField { .. }) {
         return rules.enabled(Rule::Tables) && multiline(node, tree, source);
     }
 
@@ -358,7 +354,7 @@ fn complex(node: NodeIndex, tree: &Tree<'_>, source: &str, rules: &Rules) -> boo
     }
 
     let fallback = if matches!(
-        tree.node(node).kind,
+        tree.node(node).kind(),
         NodeKind::Local { .. } | NodeKind::Constant { .. }
     ) {
         Rule::Declarations
@@ -372,7 +368,7 @@ fn complex(node: NodeIndex, tree: &Tree<'_>, source: &str, rules: &Rules) -> boo
 }
 
 fn block(node: NodeIndex, tree: &Tree<'_>) -> Option<Rule> {
-    match tree.node(node).kind {
+    match tree.node(node).kind() {
         NodeKind::If { .. } => Some(Rule::Conditionals),
         NodeKind::While { .. } => Some(Rule::WhileLoops),
         NodeKind::Repeat { .. } => Some(Rule::RepeatLoops),
@@ -385,37 +381,48 @@ fn block(node: NodeIndex, tree: &Tree<'_>) -> Option<Rule> {
 }
 
 fn expression(node: NodeIndex, tree: &Tree<'_>) -> Option<Rule> {
-    match tree.node(node).kind {
+    match tree.node(node).kind() {
         NodeKind::TypeAlias { .. } => Some(Rule::TypeAliases),
         NodeKind::Call { .. } | NodeKind::MethodCall { .. } => Some(Rule::Calls),
         NodeKind::Table { .. } => Some(Rule::Tables),
         NodeKind::Interpolation { .. } | NodeKind::Else { .. } => None,
 
         _ => tree
-            .children(node)
-            .into_iter()
+            .node(node)
+            .children()
             .find_map(|child| expression(child, tree)),
     }
 }
 
 fn multiline(node: NodeIndex, tree: &Tree<'_>, source: &str) -> bool {
-    let tokens = &tree.node(node).tokens;
+    let tokens = tree.node(node).tokens();
 
-    tree.tokens[tokens.start.get()..tokens.end.get()]
-        .iter()
-        .any(|token| {
-            token.kind == TokenKind::Whitespace
-                && source[token.span.start..token.span.end].contains('\n')
-        })
+    (tokens.start.get() + 1..tokens.end.get()).any(|index| {
+        let mut position = tree.tokens[index - 1].span().end;
+        let token = &tree.tokens[index];
+
+        source[position..token.span().start].contains('\n')
+            && tree
+                .leading(TokenIndex::new(index))
+                .iter()
+                .chain([token])
+                .any(|next| {
+                    let gap = &source[position..next.span().start];
+
+                    position = next.span().end;
+
+                    gap.contains('\n')
+                })
+    })
 }
 
 fn related(previous: NodeIndex, next: NodeIndex, tree: &Tree<'_>, source: &str) -> bool {
-    let names: BTreeSet<_> = match &tree.node(previous).kind {
+    let names: BTreeSet<_> = match tree.node(previous).kind() {
         NodeKind::Local { bindings, .. } | NodeKind::Constant { bindings, .. } => tree
             .list(bindings)
             .iter()
             .filter_map(|binding| {
-                if let NodeKind::Binding { name, .. } = tree.node(binding.node).kind {
+                if let NodeKind::Binding { name, .. } = tree.node(binding.node).kind() {
                     Some(text(name, tree, source))
                 } else {
                     None
@@ -430,7 +437,7 @@ fn related(previous: NodeIndex, next: NodeIndex, tree: &Tree<'_>, source: &str) 
             .collect(),
 
         NodeKind::CompoundAssignment { target, .. } => {
-            root(*target, tree, source).into_iter().collect()
+            root(target, tree, source).into_iter().collect()
         }
 
         _ => return false,
@@ -442,7 +449,7 @@ fn related(previous: NodeIndex, next: NodeIndex, tree: &Tree<'_>, source: &str) 
 fn reads(node: NodeIndex, tree: &Tree<'_>, source: &str, names: &BTreeSet<&str>) -> bool {
     let uses = |node| reads(node, tree, source, names);
 
-    match &tree.node(node).kind {
+    match tree.node(node).kind() {
         NodeKind::Name { .. } => names.contains(text(node, tree, source)),
 
         NodeKind::Local { values, .. }
@@ -456,7 +463,7 @@ fn reads(node: NodeIndex, tree: &Tree<'_>, source: &str, names: &BTreeSet<&str>)
         } => {
             tree.list(values).iter().any(|entry| uses(entry.node))
                 || tree.list(targets).iter().any(|target| {
-                    !matches!(tree.node(target.node).kind, NodeKind::Name { .. })
+                    !matches!(tree.node(target.node).kind(), NodeKind::Name { .. })
                         && uses(target.node)
                 })
         }
@@ -468,30 +475,30 @@ fn reads(node: NodeIndex, tree: &Tree<'_>, source: &str, names: &BTreeSet<&str>)
 
         NodeKind::Branch { condition, .. }
         | NodeKind::While { condition, .. }
-        | NodeKind::Repeat { condition, .. } => uses(*condition),
+        | NodeKind::Repeat { condition, .. } => uses(condition),
 
         NodeKind::NumericFor {
             start, end, step, ..
-        } => uses(*start) || uses(*end) || step.is_some_and(uses),
+        } => uses(start) || uses(end) || step.is_some_and(uses),
 
         NodeKind::MethodCall {
             receiver,
             arguments,
             ..
-        } => uses(*receiver) || uses(*arguments),
+        } => uses(receiver) || uses(arguments),
 
-        NodeKind::Field { receiver, .. } => uses(*receiver),
+        NodeKind::Field { receiver, .. } => uses(receiver),
 
         NodeKind::Group { expression, .. }
         | NodeKind::Assertion { expression, .. }
-        | NodeKind::Instantiate { expression, .. } => uses(*expression),
+        | NodeKind::Instantiate { expression, .. } => uses(expression),
 
         NodeKind::TableField {
             key,
             value,
             opening,
             ..
-        } => uses(*value) || (opening.is_some() && key.is_some_and(uses)),
+        } => uses(value) || (opening.is_some() && key.is_some_and(uses)),
 
         NodeKind::Return { .. }
         | NodeKind::Arguments { .. }
@@ -503,7 +510,7 @@ fn reads(node: NodeIndex, tree: &Tree<'_>, source: &str, names: &BTreeSet<&str>)
         | NodeKind::Binary { .. }
         | NodeKind::Conditional { .. }
         | NodeKind::Table { .. }
-        | NodeKind::Interpolation { .. } => tree.children(node).into_iter().any(uses),
+        | NodeKind::Interpolation { .. } => tree.node(node).children().any(uses),
 
         _ => false,
     }

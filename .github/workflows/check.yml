@@ -15,6 +15,7 @@ env:
 
 jobs:
   check:
+    name: check code
     runs-on: ${{ matrix.system }}
     timeout-minutes: 60
     strategy:
@@ -41,7 +42,7 @@ jobs:
         run: cargo fmt --check
 
       - name: set up nushell
-        uses: hustcer/setup-nu@eacad52a4634c4f8d17a94916f93be6856861b9c
+        uses: hustcer/setup-nu@1b8faed9a8ff673c8ce0beae243e0b72d0787241
         with:
           check-latest: true
 
