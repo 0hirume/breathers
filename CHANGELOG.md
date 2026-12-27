@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.9](https://github.com/0hirume/breathers/compare/v0.6.8...v0.6.9) - 2026-12-27
+
+### Added
+
+- **astro:** format frontmatter and scripts
+
+### Other
+
+- **deps:** update dependencies and simplify lints
+
 ## [0.6.8](https://github.com/0hirume/breathers/compare/v0.6.7...v0.6.8) - 2026-12-14
 
 ### Other
